@@ -1,0 +1,92 @@
+{
+ "captured_at": "2026-12-21T09:54:06Z",
+ "checks": {
+  "CoinGecko": {
+   "error": null,
+   "requests": [
+    "GET https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=usd%2Ceur%2Cjpy%2Ccny%2Ckrw%2Cgbp%2Csgd%2Caud%2Ccad%2Cchf%2Chkd%2Cthb%2Cinr%2Cvnd"
+   ],
+   "seconds": 0.3,
+   "status": "answered"
+  },
+  "Market rates (open.er-api.com)": {
+   "error": null,
+   "requests": [
+    "GET https://open.er-api.com/v6/latest/USD"
+   ],
+   "seconds": 0.5,
+   "status": "answered"
+  },
+  "Vietcombank XML": {
+   "error": null,
+   "requests": [
+    "GET https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx"
+   ],
+   "seconds": 0.5,
+   "status": "answered"
+  },
+  "fawazahmed0 currency-api": {
+   "error": null,
+   "requests": [
+    "GET https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json"
+   ],
+   "seconds": 0.1,
+   "status": "answered"
+  },
+  "fxratesapi.com": {
+   "error": null,
+   "requests": [
+    "GET https://api.fxratesapi.com/latest?base=USD&currencies=USD%2CEUR%2CJPY%2CCNY%2CKRW%2CGBP%2CSGD%2CAUD%2CCAD%2CCHF%2CHKD%2CTHB%2CINR%2CVND&format=json"
+   ],
+   "seconds": 0.3,
+   "status": "answered"
+  }
+ },
+ "responses": {
+  "GET https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=usd%2Ceur%2Cjpy%2Ccny%2Ckrw%2Cgbp%2Csgd%2Caud%2Ccad%2Cchf%2Chkd%2Cthb%2Cinr%2Cvnd": {
+   "encoding": "utf-8",
+   "file": "005-api-coingecko-com-api-v3-simple-price.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=usd%2Ceur%2Cjpy%2Ccny%2Ckrw%2Cgbp%2Csgd%2Caud%2Ccad%2Cchf%2Chkd%2Cthb%2Cinr%2Cvnd"
+  },
+  "GET https://api.fxratesapi.com/latest?base=USD&currencies=USD%2CEUR%2CJPY%2CCNY%2CKRW%2CGBP%2CSGD%2CAUD%2CCAD%2CCHF%2CHKD%2CTHB%2CINR%2CVND&format=json": {
+   "encoding": "utf-8",
+   "file": "004-api-fxratesapi-com-latest.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://api.fxratesapi.com/latest?base=USD&currencies=USD%2CEUR%2CJPY%2CCNY%2CKRW%2CGBP%2CSGD%2CAUD%2CCAD%2CCHF%2CHKD%2CTHB%2CINR%2CVND&format=json"
+  },
+  "GET https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json": {
+   "encoding": "utf-8",
+   "file": "003-cdn-jsdelivr-net-npm-fawazahmed0-currency-api-latest-v1-curr.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json"
+  },
+  "GET https://open.er-api.com/v6/latest/USD": {
+   "encoding": "utf-8",
+   "file": "001-open-er-api-com-v6-latest-USD.json.gz",
+   "headers": {
+    "content-type": "application/json"
+   },
+   "status": 200,
+   "url": "https://open.er-api.com/v6/latest/USD"
+  },
+  "GET https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx": {
+   "encoding": "utf-8",
+   "file": "002-portal-vietcombank-com-vn-Usercontrols-TVPortal-TyGia-pXML-a.xml.gz",
+   "headers": {
+    "content-type": "text/xml; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://portal.vietcombank.com.vn/Usercontrols/TVPortal.TyGia/pXML.aspx"
+  }
+ }
+}
