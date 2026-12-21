@@ -58,14 +58,13 @@ import sys
 import csv
 import json
 import time
-import smtplib
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 
 import requests
+
+import botkit
 
 # --- Config -------------------------------------------------------------
 
@@ -195,32 +194,21 @@ RATE_LIMIT_BACKOFF_MAX_SECONDS = 60
 
 
 def get_with_retry(url, headers=None, params=None, timeout=15):
-    """requests.get wrapper with exponential backoff on transient failures
+    """requests.get with exponential backoff on transient failures
     (connection errors, timeouts, or retryable HTTP status codes). Raises the
     last error if every attempt fails — callers already handle that per-source
-    and degrade gracefully.
+    and degrade gracefully. (The retry loop is botkit.http_get, shared by all
+    the bots.)
     """
-    last_error = None
-    for attempt in range(RETRY_ATTEMPTS):
-        try:
-            resp = requests.get(url, headers=headers, params=params, timeout=timeout)
-            if resp.status_code in RETRYABLE_STATUS_CODES and attempt < RETRY_ATTEMPTS - 1:
-                last_error = requests.HTTPError(f"{resp.status_code} (retrying)", response=resp)
-                if resp.status_code == 429:
-                    wait = _rate_limit_wait_seconds(resp, attempt)
-                else:
-                    wait = RETRY_BACKOFF_BASE_SECONDS * (2 ** attempt)
-                time.sleep(wait)
-                continue
-            resp.raise_for_status()
-            return resp
-        except (requests.ConnectionError, requests.Timeout) as e:
-            last_error = e
-            if attempt < RETRY_ATTEMPTS - 1:
-                time.sleep(RETRY_BACKOFF_BASE_SECONDS * (2 ** attempt))
-                continue
-            raise
-    raise last_error
+    def wait(attempt, resp):
+        if resp is not None and resp.status_code == 429:
+            return _rate_limit_wait_seconds(resp, attempt - 1)
+        return RETRY_BACKOFF_BASE_SECONDS * (2 ** (attempt - 1))
+
+    return botkit.http_get(
+        url, params=params, headers=headers, timeout=timeout, attempts=RETRY_ATTEMPTS,
+        wait=wait, retry_status=lambda status: status in RETRYABLE_STATUS_CODES,
+    )
 
 
 def _rate_limit_wait_seconds(resp, attempt):
@@ -280,8 +268,6 @@ GMAIL_ADDRESS = os.environ.get("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD")
 CURRENCY_RECIPIENT = os.environ.get("CURRENCY_RECIPIENT")
 
-SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 587
 
 
 # --- Fetch ----------------------------------------------------------------
@@ -1331,21 +1317,10 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
 # --- Email --------------------------------------------------------------------
 
 def send_email(body, html_body=None, subject=None):
-    if html_body:
-        msg = MIMEMultipart("alternative")
-        msg.attach(MIMEText(body, "plain", "utf-8"))
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
-    else:
-        msg = MIMEText(body, "plain", "utf-8")
-
-    msg["Subject"] = subject or f"Tỷ giá quy đổi sang VND - {now_vn().strftime('%Y-%m-%d %H:%M')}"
-    msg["From"] = GMAIL_ADDRESS
-    msg["To"] = CURRENCY_RECIPIENT
-
-    with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
-        server.starttls()
-        server.login(GMAIL_ADDRESS, GMAIL_APP_PASSWORD)
-        server.sendmail(GMAIL_ADDRESS, [CURRENCY_RECIPIENT], msg.as_string())
+    subject = subject or f"Tỷ giá quy đổi sang VND - {now_vn().strftime('%Y-%m-%d %H:%M')}"
+    msg = botkit.build_email(subject, GMAIL_ADDRESS, CURRENCY_RECIPIENT, body, html_body or None,
+                             charset="utf-8")
+    botkit.send_email(msg, GMAIL_ADDRESS, GMAIL_APP_PASSWORD, [CURRENCY_RECIPIENT])
 
 
 # --- Total-failure alert -----------------------------------------------------
