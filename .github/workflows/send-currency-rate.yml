@@ -4,7 +4,7 @@ on:
   schedule:
     # Every 30 minutes (the Vietcombank feed asks for at most 1 request per
     # 5 minutes, so this is well within that). The weekly 7-day trend goes
-    # out with the Monday 00:xx (Vietnam time) run.
+    # out with the first run from Monday 00:00 (Vietnam time) on.
     - cron: "*/30 * * * *"
   workflow_dispatch: {}   # lets you trigger it manually from the Actions tab to test
 
@@ -61,7 +61,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          for f in last_rates.json rate_history.csv; do
+          for f in last_rates.json rate_history.csv weekly_trend_state.json; do
             [ -f "$f" ] && git add "$f"
           done
           if ! git diff --cached --quiet; then

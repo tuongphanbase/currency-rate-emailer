@@ -254,6 +254,8 @@ EMAIL_HTML_FILE = "email_body.html"
 EMAIL_SUBJECT_FILE = "email_subject.txt"
 STATE_FILE = "last_rates.json"
 HISTORY_FILE = "rate_history.csv"
+# Remembers which week's trend already went out (see weekly_slot_open).
+WEEKLY_STATE_FILE = "weekly_trend_state.json"
 
 ALERT_THRESHOLD_PERCENT = os.environ.get("ALERT_THRESHOLD_PERCENT")
 ALERT_THRESHOLD_PERCENT = float(ALERT_THRESHOLD_PERCENT) if ALERT_THRESHOLD_PERCENT else None
@@ -448,8 +450,36 @@ def append_history(rates):
             writer.writerow([ts, code, rate])
 
 
+def _week_key(dt):
+    """ISO year-week of a datetime, e.g. "2026-W52". Weeks start on Monday."""
+    year, week, _ = dt.isocalendar()
+    return f"{year}-W{week:02d}"
+
+
+def weekly_slot_open():
+    """True until this week's trend has gone out: the first emailed run on or
+    after Monday 00:00 (Vietnam time) gets it, whatever hour that run lands.
+
+    It used to be only a run in the Monday 00:00-00:59 hour. GitHub skips
+    many scheduled runs (this repo's history shows 1-5 runs a day instead of
+    48 since late October), so most weeks no run landed in that hour and the
+    trend never went out.
+    """
+    try:
+        with open(WEEKLY_STATE_FILE) as f:
+            sent_week = json.load(f).get("sent_week")
+    except (OSError, ValueError, AttributeError):
+        sent_week = None
+    return sent_week != _week_key(now_vn())
+
+
+def mark_weekly_trend_sent():
+    with open(WEEKLY_STATE_FILE, "w") as f:
+        json.dump({"sent_week": _week_key(now_vn())}, f)
+
+
 def weekly_trend_section():
-    """Once a week (first run after midnight Monday, Vietnam time), compares
+    """Once a week (first run from Monday 00:00, Vietnam time), compares
     today's rate to the rate from ~7 days ago and returns a summary section,
     or None if it's not time yet / there's not enough history.
     """
@@ -467,8 +497,7 @@ def weekly_trend_rows():
     a sparkline chart alongside the percentage.
     """
     vn_now = now_vn()
-    is_weekly_slot = vn_now.weekday() == 0 and vn_now.hour == 0  # Monday, 00:xx
-    if not is_weekly_slot or not os.path.exists(HISTORY_FILE):
+    if not weekly_slot_open() or not os.path.exists(HISTORY_FILE):
         return None
 
     cutoff = vn_now - timedelta(days=7)
@@ -519,8 +548,11 @@ def collect_comparable_rates(rates, vcb_rates, fawaz_rates, fxrates_rates, coing
         comparable[code][SOURCES[0][0]] = rate
 
     for code, vals in vcb_rates.items():
-        avg = (vals["buy"] + vals["sell"]) / 2
-        comparable[code][SOURCES[1][0]] = avg
+        # fetch_vcb_rates() stores 0.0 for a side VCB leaves blank ("-");
+        # averaging that in would halve the rate and set off a false alert.
+        sides = [v for v in (vals["buy"], vals["sell"]) if v]
+        if sides:
+            comparable[code][SOURCES[1][0]] = sum(sides) / len(sides)
 
     for code, rate in fawaz_rates.items():
         comparable[code][SOURCES[2][0]] = rate
@@ -1468,6 +1500,7 @@ def cmd_generate():
     if failed_sources:
         report_status("warning", f"{len(failed_sources)}/{len(all_rate_dicts)} nguồn tỷ giá lỗi: {', '.join(failed_sources)}.")
 
+    weekly_slot = weekly_slot_open()
     body = format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_rates, previous_rates,
                               vcb_error, fawaz_error, fxrates_error, coingecko_error, market_error)
     html_body = format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_rates, previous_rates,
@@ -1482,6 +1515,8 @@ def cmd_generate():
         os.remove(EMAIL_SUBJECT_FILE)
 
     print(body)
+    if weekly_slot:
+        mark_weekly_trend_sent()
     if rates:
         save_rates(rates)
         append_history(rates)

@@ -24,9 +24,9 @@ details.
 3. Test it: Actions tab -> "Send Currency Rate Summary" -> Run workflow.
 
 It runs every 30 minutes (`.github/workflows/send-currency-rate.yml`) and
-commits `last_rates.json` and `rate_history.csv` back to the repo after each
-run; the history feeds the weekly trend sent with the Monday 00:xx run
-(Vietnam time).
+commits `last_rates.json`, `rate_history.csv` and `weekly_trend_state.json`
+back to the repo after each run; the history feeds the weekly trend sent with
+the first run from Monday 00:00 on (Vietnam time).
 
 The workflow and `requirements.txt` were rebuilt after the original repo was
 lost; the script itself is the original.
