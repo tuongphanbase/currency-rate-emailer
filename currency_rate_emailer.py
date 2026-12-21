@@ -1399,6 +1399,16 @@ def build_alert_body_html(errors):
 
 # --- Commands -----------------------------------------------------------------
 
+def report_status(level, message):
+    """
+    Leave a note for the emailer dashboard: a GitHub Actions annotation
+    titled "bot-status". Use "error" when the run got no rates at all,
+    "warning" when it sent the digest but some sources failed.
+    """
+    text = " ".join(str(message).split()).replace("%", "%25")
+    print(f"::{level} title=bot-status::{text}", flush=True)
+
+
 def cmd_generate():
     try:
         rates = fetch_market_rates()
@@ -1458,6 +1468,7 @@ def cmd_generate():
         # Total failure: every source failed. Send a short, distinct alert
         # instead of a near-empty digest, so it doesn't get missed.
         print("ALERT: all 5 sources failed this run.")
+        report_status("error", "Cả 5 nguồn tỷ giá đều lỗi, chỉ gửi email cảnh báo.")
         errors = [
             (SOURCES[0][0], market_error),
             (SOURCES[1][0], vcb_error),
@@ -1477,6 +1488,10 @@ def cmd_generate():
         print(body)
         # No new data was fetched — don't overwrite the rate cache or history.
         return
+
+    failed_sources = [SOURCES[i][0] for i, r in enumerate(all_rate_dicts) if not r]
+    if failed_sources:
+        report_status("warning", f"{len(failed_sources)}/{len(all_rate_dicts)} nguồn tỷ giá lỗi: {', '.join(failed_sources)}.")
 
     body = format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_rates, previous_rates,
                               vcb_error, fawaz_error, fxrates_error, coingecko_error, market_error)
