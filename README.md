@@ -5,8 +5,9 @@ compared across five independent sources (market mid-rate, Vietcombank,
 fawazahmed0/currency-api, fxratesapi.com, and CoinGecko via USDT).
 
 The email includes a best-rate highlight, a cross-source discrepancy alert, a
-side-by-side comparison table, quick VND conversions, and a weekly 7-day
-trend. See the docstring at the top of `currency_rate_emailer.py` for the full
+side-by-side comparison table, quick VND conversions, a chart of the
+last 90 days (the first four currencies and the two others that moved the most;
+the rest in one line of words), and a weekly 7-day trend. See the docstring at the top of `currency_rate_emailer.py` for the full
 details.
 
 `email_preview.html` shows what the email looks like.
@@ -26,7 +27,10 @@ details.
 It runs every 30 minutes (`.github/workflows/send-currency-rate.yml`) and
 commits `last_rates.json`, `rate_history.csv` and `weekly_trend_state.json`
 back to the repo after each run; the history feeds the weekly trend sent with
-the first run from Monday 00:00 on (Vietnam time).
+the first run from Monday 00:00 on (Vietnam time) and the 90-day chart in
+every email. The chart is an inline PNG drawn by `botchart.py` (shared with the
+other bots, original in `emailer-dashboard`): Gmail removes inline SVG, so the
+sparklines the weekly table used to have never showed there.
 
 The workflow and `requirements.txt` were rebuilt after the original repo was
 lost; the script itself is the original.

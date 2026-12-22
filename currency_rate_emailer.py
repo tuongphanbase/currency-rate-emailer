@@ -34,6 +34,8 @@ Extra features:
   - Quick amount conversion: converts configured VND amounts into your watchlist
   - Historical tracking + weekly trend: logs every run to rate_history.csv and
     emails a 7-day % change summary once a week
+  - History chart: every email shows each currency's last 90 days from
+    rate_history.csv as an inline PNG (botchart.py; Gmail removes inline SVG)
 
 Usage:
     python currency_rate_emailer.py generate   # fetch rates, build email body -> email_body.txt
@@ -64,6 +66,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+import botchart
 import botkit
 
 # --- Config -------------------------------------------------------------
@@ -486,15 +489,13 @@ def weekly_trend_section():
     rows = weekly_trend_rows()
     if not rows:
         return None
-    lines = [f"{label_for(r['code']):<14}{r['arrow']} {r['pct']:+.2f}% trong tuần qua" for r in rows]
+    lines = [f"{label_for(r['code']):<14}{r['arrow']} {botchart.signed(r['pct'], 2)}% trong tuần qua" for r in rows]
     return ["Xu hướng tuần (thay đổi 7 ngày)", f"(nguồn: lịch sử {SOURCES[0][0]}, ghi lại mỗi lần chạy)"] + ["-" * 38] + lines
 
 
 def weekly_trend_rows():
-    """Returns [{"code", "pct", "arrow", "series"}] for the weekly trend, or None
-    if it's not the weekly slot yet / there's not enough history. "series" is
-    the list of rates over the trailing week, oldest to newest, used to draw
-    a sparkline chart alongside the percentage.
+    """Returns [{"code", "pct", "arrow"}] for the weekly trend, or None if it's
+    not the weekly slot yet / there's not enough history.
     """
     vn_now = now_vn()
     if not weekly_slot_open() or not os.path.exists(HISTORY_FILE):
@@ -503,7 +504,6 @@ def weekly_trend_rows():
     cutoff = vn_now - timedelta(days=7)
     oldest_near_cutoff = {}  # currency -> (timestamp, rate) closest to 7 days ago
     latest = {}  # currency -> (timestamp, rate) most recent
-    series = {code: [] for code in WATCHLIST}  # currency -> [(timestamp, rate), ...] within the week
 
     with open(HISTORY_FILE) as f:
         for row in csv.DictReader(f):
@@ -520,9 +520,6 @@ def weekly_trend_rows():
             if ts <= cutoff and (code not in oldest_near_cutoff or ts > oldest_near_cutoff[code][0]):
                 oldest_near_cutoff[code] = (ts, rate)
 
-            if ts >= cutoff and code in series:
-                series[code].append((ts, rate))
-
     rows = []
     for code in WATCHLIST:
         if code in latest and code in oldest_near_cutoff:
@@ -530,10 +527,51 @@ def weekly_trend_rows():
             _, new_rate = latest[code]
             pct = (new_rate - old_rate) / old_rate * 100
             arrow = "TĂNG" if pct > 0 else ("GIẢM" if pct < 0 else "KHÔNG ĐỔI")
-            code_series = sorted(series.get(code, []), key=lambda item: item[0])
-            rows.append({"code": code, "pct": pct, "arrow": arrow, "series": [r for _, r in code_series]})
+            rows.append({"code": code, "pct": pct, "arrow": arrow})
 
     return rows or None
+
+
+# --- History chart ------------------------------------------------------------
+
+CHART_DAYS = 90
+CHART_FILE = "email_chart.png"
+CHART_MAIN = 4    # the first currencies of WATCHLIST always get a row
+CHART_MOVERS = 2  # then the ones that moved the most
+
+
+def history_chart(rates):
+    """The last CHART_DAYS days of the CHART_MAIN first currencies and of the
+    CHART_MOVERS others that moved the most, from rate_history.csv plus this
+    run's rates (they are only saved after the email is built). The rest are
+    named with their change under the picture. Returns botchart.email_chart()'s {"png", "html", "text"}."""
+    points = {code: [] for code in WATCHLIST}
+    if os.path.exists(HISTORY_FILE):
+        with open(HISTORY_FILE, newline="") as f:
+            for row in csv.DictReader(f):
+                if row.get("currency") in points:
+                    points[row["currency"]].append((row.get("timestamp"), row.get("rate")))
+    now = now_vn()
+    panels = []
+    for code in WATCHLIST:
+        if rates.get(code):
+            points[code].append((now, rates[code]))
+        days = botchart.daily_last(points[code])
+        panels.append(botchart.panel(label_for(code), days, unit="đ",
+                                     decimals=0 if days and days[-1][1] >= 1000 else 2,
+                                     days=CHART_DAYS, today=now))
+    main = botchart.enough(panels[:CHART_MAIN])
+    others = sorted(botchart.enough(panels[CHART_MAIN:]), key=lambda p: abs(p["pct"] or 0), reverse=True)
+    movers, rest = others[:CHART_MOVERS], others[CHART_MOVERS:]
+    note = "1 đơn vị ngoại tệ đổi ra đồng."
+    if main and movers:
+        note += f" {len(movers)} dòng cuối là loại đổi nhiều nhất trong các loại còn lại."
+    chart = botchart.email_chart("ratechart", main + movers, note=note)
+    if rest:
+        line = f"Các loại khác, trong {CHART_DAYS} ngày: {botchart.brief(rest)}."
+        chart["html"] += f'<p style="margin:6px 0 0;font-size:13px;line-height:1.5;">{_html_escape(line)}</p>'
+        chart["text"].append(line)
+    return chart
 
 
 # --- Best-rate + discrepancy analysis ----------------------------------------
@@ -587,8 +625,8 @@ def quick_summary_section(rates, previous_rates):
             prev = previous_rates[code]
             pct = (rate - prev) / prev * 100
             arrow = "TĂNG" if pct > 0 else ("GIẢM" if pct < 0 else "KHÔNG ĐỔI")
-            change_str = f"  {arrow} {pct:+.2f}%"
-        lines.append(f"{label_for(code):<14}{rate:,.2f} VND{change_str}")
+            change_str = f"  {arrow} {botchart.signed(pct, 2)}%"
+        lines.append(f"{label_for(code):<14}{botchart.fmt(rate, 2)} VND{change_str}")
         if name:
             lines.append(f"{'':<14}{name}")
     return lines
@@ -605,8 +643,8 @@ def best_rate_section(comparable):
         worst_source, worst_rate = min(by_source.items(), key=lambda kv: kv[1])
         if best_source == worst_source:
             continue
-        lines.append(f"{label_for(code):<7} cao nhất: {best_rate:,.2f} VND ({best_source})")
-        lines.append(f"{'':<7} thấp nhất: {worst_rate:,.2f} VND ({worst_source})")
+        lines.append(f"{label_for(code):<7} cao nhất: {botchart.fmt(best_rate, 2)} VND ({best_source})")
+        lines.append(f"{'':<7} thấp nhất: {botchart.fmt(worst_rate, 2)} VND ({worst_source})")
 
     if not lines:
         return None
@@ -624,11 +662,11 @@ def discrepancy_section(comparable):
         min_rate = min(by_source.values())
         spread_pct = (max_rate - min_rate) / min_rate * 100
         if spread_pct >= DISCREPANCY_THRESHOLD_PERCENT:
-            lines.append(f"{label_for(code):<7} các nguồn chênh lệch {spread_pct:.2f}% (khoảng {min_rate:,.2f} - {max_rate:,.2f} VND)")
+            lines.append(f"{label_for(code):<7} các nguồn chênh lệch {botchart.fmt(spread_pct, 2)}% (khoảng {botchart.fmt(min_rate, 2)} - {botchart.fmt(max_rate, 2)} VND)")
 
     if not lines:
         return None
-    return [f"Cảnh báo chênh lệch giữa các nguồn (>= {DISCREPANCY_THRESHOLD_PERCENT:.1f}%)",
+    return [f"Cảnh báo chênh lệch giữa các nguồn (>= {botchart.fmt(DISCREPANCY_THRESHOLD_PERCENT, 1)}%)",
             "(so sánh giữa các nguồn bên dưới, theo từng loại tiền)"] + ["-" * 38] + lines
 
 
@@ -658,7 +696,7 @@ def all_sources_table_section(comparable):
         row = f"{label_for(code):<14}"
         for name, _ in SOURCES:
             val = by_source.get(name)
-            cell = f"{val:,.2f}" if val is not None else "—"
+            cell = f"{botchart.fmt(val, 2)}" if val is not None else "—"
             row += f"{cell:<{col_width}}"
         lines.append(row)
     return lines
@@ -674,7 +712,7 @@ def conversion_section(rates):
     if not CONVERT_AMOUNTS_VND or not rates:
         return None
 
-    amount_headers = [f"{a:,.0f} VND" for a in CONVERT_AMOUNTS_VND]
+    amount_headers = [f"{botchart.fmt(a, 0)} VND" for a in CONVERT_AMOUNTS_VND]
     col_width = max(12, max(len(h) for h in amount_headers) + 2)
 
     lines = ["Quy đổi nhanh", f"(tính theo {SOURCES[0][0]})"]
@@ -688,7 +726,7 @@ def conversion_section(rates):
         row = f"{label_for(code):<14}"
         for amount in CONVERT_AMOUNTS_VND:
             converted = amount / rates[code]
-            cell = f"{symbol_for(code)}{converted:,.2f}"
+            cell = f"{symbol_for(code)}{botchart.fmt(converted, 2)}"
             row += f"{cell:<{col_width}}"
         lines.append(row)
     return lines
@@ -698,7 +736,7 @@ def conversion_section(rates):
 
 def format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_rates, previous_rates,
                        vcb_error=None, fawaz_error=None, fxrates_error=None, coingecko_error=None,
-                       market_error=None):
+                       market_error=None, chart=None):
     lines = [f"Tỷ giá quy đổi sang VND - {now_vn().strftime('%Y-%m-%d %H:%M')}\n"]
 
     summary = quick_summary_section(rates, previous_rates)
@@ -733,8 +771,8 @@ def format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
                 prev = previous_rates[code]
                 pct = (rate - prev) / prev * 100
                 arrow = "TĂNG" if pct > 0 else ("GIẢM" if pct < 0 else "KHÔNG ĐỔI")
-                change_str = f"{arrow} {pct:+.2f}%"
-            lines.append(f"{label_for(code):<14}{rate:,.2f}{'':<6}{change_str}")
+                change_str = f"{arrow} {botchart.signed(pct, 2)}%"
+            lines.append(f"{label_for(code):<14}{botchart.fmt(rate, 2)}{'':<6}{change_str}")
         used_sources.append(SOURCES[0])
     elif market_error:
         lines.append(f"Tỷ giá trung bình thị trường: không khả dụng lần này ({market_error})")
@@ -751,7 +789,7 @@ def format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
             if code in vcb_rates:
                 buy = vcb_rates[code]["buy"]
                 sell = vcb_rates[code]["sell"]
-                lines.append(f"{label_for(code):<14}{buy:,.2f}{'':<4}{sell:,.2f}")
+                lines.append(f"{label_for(code):<14}{botchart.fmt(buy, 2)}{'':<4}{botchart.fmt(sell, 2)}")
         used_sources.append(SOURCES[1])
     elif vcb_error:
         lines.append("")
@@ -767,7 +805,7 @@ def format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
         lines.append("-" * 38)
         for code in WATCHLIST:
             if code in fawaz_rates:
-                lines.append(f"{label_for(code):<14}{fawaz_rates[code]:,.2f}")
+                lines.append(f"{label_for(code):<14}{botchart.fmt(fawaz_rates[code], 2)}")
         used_sources.append(SOURCES[2])
     elif fawaz_error:
         lines.append("")
@@ -783,7 +821,7 @@ def format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
         lines.append("-" * 38)
         for code in WATCHLIST:
             if code in fxrates_rates:
-                lines.append(f"{label_for(code):<14}{fxrates_rates[code]:,.2f}")
+                lines.append(f"{label_for(code):<14}{botchart.fmt(fxrates_rates[code], 2)}")
         used_sources.append(SOURCES[3])
     elif fxrates_error:
         lines.append("")
@@ -795,12 +833,12 @@ def format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
         lines.append("CoinGecko, qua USDT (được suy ra, không phải nguồn tỷ giá trực tiếp)")
         lines.append(f"(nguồn: {SOURCES[4][0]})")
         lines.append(f"{SOURCE_DESCRIPTIONS[4]}")
-        lines.append("Không phải tỷ giá trực tiếp — có sai số nhỏ do biến động giá tiền điện tử (thường dưới 0.5%).")
+        lines.append("Không phải tỷ giá trực tiếp — có sai số nhỏ do biến động giá tiền điện tử (thường dưới 0,5%).")
         lines.append(f"{'Loại tiền':<14}{'1 đơn vị = VND'}")
         lines.append("-" * 38)
         for code in WATCHLIST:
             if code in coingecko_rates:
-                lines.append(f"{label_for(code):<14}{coingecko_rates[code]:,.2f}")
+                lines.append(f"{label_for(code):<14}{botchart.fmt(coingecko_rates[code], 2)}")
         used_sources.append(SOURCES[4])
     elif coingecko_error:
         lines.append("")
@@ -811,6 +849,9 @@ def format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
     if conversions:
         lines.append("")
         lines += conversions
+
+    if chart:
+        lines += ["", f"Thay đổi trong {CHART_DAYS} ngày", "-" * 38] + chart["text"]
 
     trend = weekly_trend_section()
     if trend:
@@ -921,41 +962,7 @@ def _html_change_span(pct):
         color, bg, arrow = _HTML_COLORS["flat"], "#F1F2F4", "&#9679;"
     return (
         f'<span style="color:{color};background:{bg};font-weight:600;padding:2px 8px;'
-        f'border-radius:10px;font-size:13px;display:inline-block;">{arrow} {pct:+.2f}%</span>'
-    )
-
-
-def _svg_sparkline(values, width=110, height=30):
-    """Renders a minimal inline SVG line chart (no axes, no labels — a true
-    "sparkline") for a list of values, scaled to fit the given viewBox. Pure
-    static vector markup, embedded directly in the HTML — no external image
-    hosting needed, and no interactivity/pseudo-class support required, so
-    it isn't subject to the same client-support limitations that ruled out
-    collapsible sections earlier. Color follows whether the series ends
-    higher or lower than it started (green/red), matching the up/down
-    convention used elsewhere in the email. Returns "" if there aren't at
-    least 2 points to draw a line between.
-    """
-    if not values or len(values) < 2:
-        return ""
-    color = _HTML_COLORS["up"] if values[-1] >= values[0] else _HTML_COLORS["down"]
-    min_v, max_v = min(values), max(values)
-    range_v = max_v - min_v or 1  # avoid division by zero if the series is perfectly flat
-    padding = 3
-    usable_h = height - 2 * padding
-    n = len(values)
-    points = []
-    for i, v in enumerate(values):
-        x = (i / (n - 1)) * width if n > 1 else 0
-        y = padding + usable_h - ((v - min_v) / range_v) * usable_h
-        points.append(f"{x:.1f},{y:.1f}")
-    points_str = " ".join(points)
-    return (
-        f'<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}" '
-        f'xmlns="http://www.w3.org/2000/svg" style="display:block;">'
-        f'<polyline points="{points_str}" fill="none" stroke="{color}" stroke-width="2" '
-        f'stroke-linejoin="round" stroke-linecap="round"/>'
-        f"</svg>"
+        f'border-radius:10px;font-size:13px;display:inline-block;">{arrow} {botchart.signed(pct, 2)}%</span>'
     )
 
 
@@ -1064,7 +1071,7 @@ def _html_document(body_html):
 
 def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_rates, previous_rates,
                        vcb_error=None, fawaz_error=None, fxrates_error=None, coingecko_error=None,
-                       market_error=None):
+                       market_error=None, chart=None):
     C = _HTML_COLORS
     comparable = collect_comparable_rates(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_rates)
     used_sources = []
@@ -1103,9 +1110,9 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
                 change_cell = _html_change_span(pct)
             summary_rows += (
                 f'<tr>'
-                f'<td class="crx-td" style="padding:7px 0;border-bottom:1px solid rgba(0,0,0,0.06);font-size:14px;white-space:nowrap;">{_html_label(code)}</td>'
-                f'<td class="crx-td crx-muted" style="padding:7px 10px;border-bottom:1px solid rgba(0,0,0,0.06);font-size:12.5px;color:{_HTML_COLORS["muted"]};white-space:nowrap;">{_html_escape(name)}</td>'
-                f'<td class="crx-td" style="padding:7px 0;border-bottom:1px solid rgba(0,0,0,0.06);font-size:14px;font-weight:600;text-align:right;white-space:nowrap;">{rate:,.2f} VND</td>'
+                f'<td class="crx-td" style="padding:6px 8px 6px 0;border-bottom:1px solid rgba(0,0,0,0.06);font-size:14px;">{_html_label(code)}'
+                f' <span class="crx-muted" style="font-size:12.5px;color:{_HTML_COLORS["muted"]};">{_html_escape(name)}</span></td>'
+                f'<td class="crx-td" style="padding:7px 0;border-bottom:1px solid rgba(0,0,0,0.06);font-size:14px;font-weight:600;text-align:right;white-space:nowrap;">{botchart.fmt(rate, 2)} đ</td>'
                 f'<td class="crx-td" style="padding:7px 0 7px 12px;border-bottom:1px solid rgba(0,0,0,0.06);text-align:right;white-space:nowrap;">{change_cell}</td>'
                 f'</tr>'
             )
@@ -1114,11 +1121,17 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
             f'padding:14px 18px 6px;margin-bottom:16px;">'
             f'<div style="font-size:15px;font-weight:600;color:{_HTML_COLORS["text"]};margin-bottom:2px;">Xem nhanh</div>'
             f'<div class="crx-muted" style="font-size:12px;color:{_HTML_COLORS["muted"]};margin-bottom:6px;">Tỷ giá trung bình thị trường</div>'
-            f'<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">'
-            f'<table style="border-collapse:collapse;min-width:480px;">{summary_rows}</table>'
-            f'</div>'
+            f'<table style="border-collapse:collapse;width:100%;">{summary_rows}</table>'
             f'</div>'
         )
+
+    # History chart
+    if chart:
+        parts.append(_html_card(
+            f"Biểu đồ {CHART_DAYS} ngày", chart["html"],
+            f"Tính theo lịch sử {_html_escape(SOURCES[0][0])}, ghi lại mỗi lần chạy",
+            accent=SECTION_ACCENTS["trend"], accent_key="trend",
+        ))
 
     # Best / lowest rate by source
     best_rows = []
@@ -1132,8 +1145,8 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
             continue
         best_rows.append((
             f"<strong>{_html_label(code)}</strong>",
-            f'{best_rate:,.2f} <span class="crx-muted" style="color:{C["muted"]};font-size:12px;">({_html_escape(best_source)})</span>',
-            f'{worst_rate:,.2f} <span class="crx-muted" style="color:{C["muted"]};font-size:12px;">({_html_escape(worst_source)})</span>',
+            f'{botchart.fmt(best_rate, 2)} <span class="crx-muted" style="color:{C["muted"]};font-size:12px;">({_html_escape(best_source)})</span>',
+            f'{botchart.fmt(worst_rate, 2)} <span class="crx-muted" style="color:{C["muted"]};font-size:12px;">({_html_escape(worst_source)})</span>',
         ))
     if best_rows:
         table = _html_source_table(
@@ -1155,14 +1168,14 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
         max_rate, min_rate = max(by_source.values()), min(by_source.values())
         spread_pct = (max_rate - min_rate) / min_rate * 100
         if spread_pct >= DISCREPANCY_THRESHOLD_PERCENT:
-            disc_rows.append((f"<strong>{_html_label(code)}</strong>", f"{spread_pct:.2f}%", f"{min_rate:,.2f} - {max_rate:,.2f} VND"))
+            disc_rows.append((f"<strong>{_html_label(code)}</strong>", f"{botchart.fmt(spread_pct, 2)}%", f"{botchart.fmt(min_rate, 2)} - {botchart.fmt(max_rate, 2)} VND"))
     if disc_rows:
         table = _html_source_table(
             disc_rows, ["Loại tiền", "Chênh lệch", "Khoảng"],
             accent=SECTION_ACCENTS["discrepancy"], accent_key="discrepancy", scroll_min_width="500px",
         )
         parts.append(_html_card(
-            f"&#9888; Cảnh báo chênh lệch giữa các nguồn (&ge;{DISCREPANCY_THRESHOLD_PERCENT:.1f}%)",
+            f"&#9888; Cảnh báo chênh lệch giữa các nguồn (&ge;{botchart.fmt(DISCREPANCY_THRESHOLD_PERCENT, 1)}%)",
             table,
             "So sánh giữa các nguồn bên dưới, theo từng loại tiền",
             accent=SECTION_ACCENTS["discrepancy"], accent_key="discrepancy",
@@ -1178,7 +1191,7 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
         row = [f"<strong>{_html_label(code)}</strong>"]
         for name, _ in SOURCES:
             val = by_source.get(name)
-            row.append(f"{val:,.2f}" if val is not None else f'<span class="crx-muted" style="color:{C["muted"]};">—</span>')
+            row.append(f"{botchart.fmt(val, 2)}" if val is not None else f'<span class="crx-muted" style="color:{C["muted"]};">—</span>')
         compare_rows.append(tuple(row))
     if compare_rows:
         table = _html_source_table(
@@ -1201,7 +1214,7 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
                 prev = previous_rates[code]
                 pct = (rate - prev) / prev * 100
                 change_cell = _html_change_span(pct)
-            market_rows.append((f"<strong>{_html_label(code)}</strong>", f"{rate:,.2f}", change_cell))
+            market_rows.append((f"<strong>{_html_label(code)}</strong>", f"{botchart.fmt(rate, 2)}", change_cell))
         parts.append(_html_card(
             "Tỷ giá trung bình thị trường",
             _html_source_table(market_rows, ["Loại tiền", "1 đơn vị = VND", "Thay đổi"], accent=SECTION_ACCENTS["market"], accent_key="market"),
@@ -1221,7 +1234,7 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
     # Vietcombank
     if vcb_rates:
         vcb_rows = [
-            (f"<strong>{_html_label(code)}</strong>", f"{vcb_rates[code]['buy']:,.2f}", f"{vcb_rates[code]['sell']:,.2f}")
+            (f"<strong>{_html_label(code)}</strong>", f"{botchart.fmt(vcb_rates[code]['buy'], 2)}", f"{botchart.fmt(vcb_rates[code]['sell'], 2)}")
             for code in WATCHLIST if code in vcb_rates
         ]
         parts.append(_html_card(
@@ -1248,7 +1261,7 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
         accent = SECTION_ACCENTS[accent_key]
         desc = SOURCE_DESCRIPTIONS[SOURCES.index(source_entry)]
         if source_rates:
-            rows = [(f"<strong>{_html_label(code)}</strong>", f"{source_rates[code]:,.2f}") for code in WATCHLIST if code in source_rates]
+            rows = [(f"<strong>{_html_label(code)}</strong>", f"{botchart.fmt(source_rates[code], 2)}") for code in WATCHLIST if code in source_rates]
             parts.append(_html_card(
                 f"{label} (nguồn tổng hợp độc lập)",
                 _html_source_table(rows, ["Loại tiền", "1 đơn vị = VND"], accent=accent, accent_key=accent_key),
@@ -1271,7 +1284,7 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
     # its own caveat note about being derived, not a direct FX rate.
     coingecko_accent = SECTION_ACCENTS["coingecko"]
     if coingecko_rates:
-        rows = [(f"<strong>{_html_label(code)}</strong>", f"{coingecko_rates[code]:,.2f}") for code in WATCHLIST if code in coingecko_rates]
+        rows = [(f"<strong>{_html_label(code)}</strong>", f"{botchart.fmt(coingecko_rates[code], 2)}") for code in WATCHLIST if code in coingecko_rates]
         parts.append(_html_card(
             "CoinGecko (qua USDT)",
             _html_source_table(rows, ["Loại tiền", "1 đơn vị = VND"], accent=coingecko_accent, accent_key="coingecko"),
@@ -1279,7 +1292,7 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
             accent=coingecko_accent,
             accent_key="coingecko",
             description=SOURCE_DESCRIPTIONS[4] + " Không phải tỷ giá trực tiếp — có sai số nhỏ "
-                        "do biến động giá tiền điện tử (thường dưới 0.5%).",
+                        "do biến động giá tiền điện tử (thường dưới 0,5%).",
         ))
         used_sources.append(SOURCES[4])
     elif coingecko_error:
@@ -1293,7 +1306,7 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
 
     # Quick conversions
     if CONVERT_AMOUNTS_VND and rates:
-        amount_headers = [f"{a:,.0f} VND" for a in CONVERT_AMOUNTS_VND]
+        amount_headers = [f"{botchart.fmt(a, 0)} VND" for a in CONVERT_AMOUNTS_VND]
         conv_rows = []
         for code in WATCHLIST:
             if code not in rates:
@@ -1301,7 +1314,7 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
             row = [f"<strong>{_html_label(code)}</strong>"]
             for amount in CONVERT_AMOUNTS_VND:
                 converted = amount / rates[code]
-                row.append(f"{symbol_for(code)}{converted:,.2f}")
+                row.append(f"{symbol_for(code)}{botchart.fmt(converted, 2)}")
             conv_rows.append(tuple(row))
         table = _html_source_table(
             conv_rows, ["Loại tiền"] + amount_headers,
@@ -1320,14 +1333,13 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
         rows = [
             (
                 f"<strong>{_html_label(r['code'])}</strong>",
-                _svg_sparkline(r["series"]),
                 _html_change_span(r["pct"]),
             )
             for r in trend_rows
         ]
         parts.append(_html_card(
             "Xu hướng tuần (thay đổi 7 ngày)",
-            _html_source_table(rows, ["Loại tiền", "Biểu đồ", "Thay đổi"], accent=SECTION_ACCENTS["trend"], accent_key="trend"),
+            _html_source_table(rows, ["Loại tiền", "Thay đổi"], accent=SECTION_ACCENTS["trend"], accent_key="trend"),
             f"Tính theo lịch sử {_html_escape(SOURCES[0][0])}, ghi lại mỗi lần chạy",
             accent=SECTION_ACCENTS["trend"], accent_key="trend",
         ))
@@ -1348,10 +1360,11 @@ def format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_ra
 
 # --- Email --------------------------------------------------------------------
 
-def send_email(body, html_body=None, subject=None):
+def send_email(body, html_body=None, subject=None, chart_png=None):
     subject = subject or f"Tỷ giá quy đổi sang VND - {now_vn().strftime('%Y-%m-%d %H:%M')}"
     msg = botkit.build_email(subject, GMAIL_ADDRESS, CURRENCY_RECIPIENT, body, html_body or None,
-                             charset="utf-8")
+                             charset="utf-8",
+                             inline_images=[("ratechart", chart_png, "bieu-do.png")] if chart_png else ())
     botkit.send_email(msg, GMAIL_ADDRESS, GMAIL_APP_PASSWORD, [CURRENCY_RECIPIENT])
 
 
@@ -1417,6 +1430,10 @@ def report_status(level, message):
 
 
 def cmd_generate():
+    # A chart left by an earlier run must not go out with this run's email.
+    if os.path.exists(CHART_FILE):
+        os.remove(CHART_FILE)
+
     try:
         rates = fetch_market_rates()
         market_error = None
@@ -1501,10 +1518,14 @@ def cmd_generate():
         report_status("warning", f"{len(failed_sources)}/{len(all_rate_dicts)} nguồn tỷ giá lỗi: {', '.join(failed_sources)}.")
 
     weekly_slot = weekly_slot_open()
+    chart = history_chart(rates)
+    if chart["png"]:
+        with open(CHART_FILE, "wb") as f:
+            f.write(chart["png"])
     body = format_email_body(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_rates, previous_rates,
-                              vcb_error, fawaz_error, fxrates_error, coingecko_error, market_error)
+                              vcb_error, fawaz_error, fxrates_error, coingecko_error, market_error, chart)
     html_body = format_email_html(rates, vcb_rates, fawaz_rates, fxrates_rates, coingecko_rates, previous_rates,
-                                   vcb_error, fawaz_error, fxrates_error, coingecko_error, market_error)
+                                   vcb_error, fawaz_error, fxrates_error, coingecko_error, market_error, chart)
     with open(EMAIL_BODY_FILE, "w") as f:
         f.write(body)
     with open(EMAIL_HTML_FILE, "w") as f:
@@ -1548,7 +1569,12 @@ def cmd_send():
         print("GMAIL_ADDRESS / GMAIL_APP_PASSWORD / CURRENCY_RECIPIENT not set, skipping send.")
         return
 
-    send_email(body, html_body, subject)
+    chart_png = None
+    if html_body and "cid:ratechart" in html_body and os.path.exists(CHART_FILE):
+        with open(CHART_FILE, "rb") as f:
+            chart_png = f.read()
+
+    send_email(body, html_body, subject, chart_png)
     print("Email sent.")
 
 
