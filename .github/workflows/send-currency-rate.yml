@@ -40,7 +40,9 @@ jobs:
           # Optional settings: add them under Settings -> Secrets and
           # variables -> Actions -> Variables to override the defaults.
           WATCHLIST: ${{ vars.WATCHLIST }}
-          ALERT_THRESHOLD_PERCENT: ${{ vars.ALERT_THRESHOLD_PERCENT }}
+          # The morning summary email (emailer-dashboard) carries the rates; this bot
+          # only emails when a currency moved 1% or more since its last email.
+          ALERT_THRESHOLD_PERCENT: ${{ vars.ALERT_THRESHOLD_PERCENT || '1' }}
           DISCREPANCY_THRESHOLD_PERCENT: ${{ vars.DISCREPANCY_THRESHOLD_PERCENT }}
           CONVERT_AMOUNTS_VND: ${{ vars.CONVERT_AMOUNTS_VND }}
         run: python currency_rate_emailer.py generate

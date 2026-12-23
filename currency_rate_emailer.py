@@ -1451,6 +1451,10 @@ def cmd_generate():
     if rates and not should_send(rates, previous_rates):
         print("No significant change, skipping email.")
         open(EMAIL_BODY_FILE, "w").close()
+        # The morning summary email and the dashboard chart read rate_history.csv,
+        # so it keeps every run's rates. last_rates.json stays at the last email's
+        # rates: the threshold is measured from what was last emailed.
+        append_history(rates)
         return
 
     try:
