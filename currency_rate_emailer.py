@@ -540,11 +540,14 @@ CHART_MAIN = 4    # the first currencies of WATCHLIST always get a row
 CHART_MOVERS = 2  # then the ones that moved the most
 
 
-def history_chart(rates):
-    """The last CHART_DAYS days of the CHART_MAIN first currencies and of the
-    CHART_MOVERS others that moved the most, from rate_history.csv plus this
-    run's rates (they are only saved after the email is built). The rest are
-    named with their change under the picture. Returns botchart.email_chart()'s {"png", "html", "text"}."""
+CHART_PAGE_FILE = os.path.join("docs", "chart.json")  # the status page's "Những ngày qua"
+
+
+def history_panels(rates):
+    """(panels, note, rest): the last CHART_DAYS days of the CHART_MAIN first
+    currencies and of the CHART_MOVERS others that moved the most, from
+    rate_history.csv plus this run's rates (they are only saved after the
+    email is built); rest are the other currencies, named only with their change."""
     points = {code: [] for code in WATCHLIST}
     if os.path.exists(HISTORY_FILE):
         with open(HISTORY_FILE, newline="") as f:
@@ -566,7 +569,26 @@ def history_chart(rates):
     note = "1 đơn vị ngoại tệ đổi ra đồng."
     if main and movers:
         note += f" {len(movers)} dòng cuối là loại đổi nhiều nhất trong các loại còn lại."
-    chart = botchart.email_chart("ratechart", main + movers, note=note)
+    return main + movers, note, rest
+
+
+def save_page_chart(rates):
+    """The email's chart for the status page (docs/chart.json), on every run
+    with rates, email or not. Written only when it changes; never stops the run."""
+    try:
+        panels, note, rest = history_panels(rates)
+        if rest:
+            note += f" Các loại khác, trong {CHART_DAYS} ngày: {botchart.brief(rest)}."
+        botchart.save_page(CHART_PAGE_FILE, panels, note=note)
+    except Exception as e:  # noqa: BLE001
+        print(f"Could not update {CHART_PAGE_FILE}: {e}")
+
+
+def history_chart(rates):
+    """history_panels() as botchart.email_chart()'s {"png", "html", "text"},
+    with the other currencies named under the picture."""
+    panels, note, rest = history_panels(rates)
+    chart = botchart.email_chart("ratechart", panels, note=note)
     if rest:
         line = f"Các loại khác, trong {CHART_DAYS} ngày: {botchart.brief(rest)}."
         chart["html"] += f'<p style="margin:6px 0 0;font-size:13px;line-height:1.5;">{_html_escape(line)}</p>'
@@ -1443,6 +1465,8 @@ def cmd_generate():
         market_error = str(e)
 
     previous_rates = load_previous_rates()
+    if rates:
+        save_page_chart(rates)
 
     # Only apply the "skip if no significant change" logic when we actually have
     # a market rate to compare against — if the market source itself failed, we
