@@ -1,5 +1,7 @@
 # Currency Rate Emailer
 
+Live page: https://tuongphanbase.github.io/currency-rate-emailer/
+
 Emails a summary of exchange rates for a watchlist of currencies -> VND,
 compared across five independent sources (market mid-rate, Vietcombank,
 fawazahmed0/currency-api, fxratesapi.com, and CoinGecko via USDT).
