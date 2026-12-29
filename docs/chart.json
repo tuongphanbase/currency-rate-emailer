@@ -1,19 +1,19 @@
 {
- "caption": "1 đơn vị ngoại tệ đổi ra đồng. 2 dòng cuối là loại đổi nhiều nhất trong các loại còn lại. Các loại khác, trong 90 ngày: CHF Fr -3,5%, GBP £ -3,1%, SGD $ -1,2%, THB ฿ -1,1%, KRW ₩ +0,8%, CAD $ -0,4%, HKD $ +0,4%. Xanh là tăng, đỏ là giảm. Số nhỏ là mức thấp nhất và cao nhất.",
+ "caption": "1 đơn vị ngoại tệ đổi ra đồng. 2 dòng cuối là loại đổi nhiều nhất trong các loại còn lại. Các loại khác, trong 90 ngày: CHF Fr -3,5%, GBP £ -3,0%, SGD $ -1,1%, THB ฿ -1,0%, KRW ₩ +0,7%, HKD $ +0,6%, CAD $ -0,3%. Xanh là tăng, đỏ là giảm. Số nhỏ là mức thấp nhất và cao nhất.",
  "empty": "",
  "panels": [
   {
    "title": "USD $",
    "detail": "",
-   "value": "25.920 đ",
-   "change": "▲ +0,2%",
+   "value": "25.974 đ",
+   "change": "▲ +0,4%",
    "tone": "good",
    "since": "so với 10/10",
    "low": "25.528 đ",
    "high": "26.231 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "USD $: 25.920 đ, ▲ +0,2% so với 10/10 (thấp nhất 25.528 đ, cao nhất 26.231 đ)",
+   "summary": "USD $: 25.974 đ, ▲ +0,4% so với 10/10 (thấp nhất 25.528 đ, cao nhất 26.231 đ)",
    "step": false,
    "scale": [
     25223.354904624997,
@@ -342,14 +342,14 @@
     ],
     [
      "2026-12-29",
-     25920.443186
+     25973.518106
     ]
    ]
   },
   {
    "title": "EUR €",
    "detail": "",
-   "value": "27.730 đ",
+   "value": "27.737 đ",
    "change": "▼ -4,3%",
    "tone": "bad",
    "since": "so với 10/10",
@@ -357,7 +357,7 @@
    "high": "29.082 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "EUR €: 27.730 đ, ▼ -4,3% so với 10/10 (thấp nhất 27.730 đ, cao nhất 29.082 đ)",
+   "summary": "EUR €: 27.737 đ, ▼ -4,3% so với 10/10 (thấp nhất 27.730 đ, cao nhất 29.082 đ)",
    "step": false,
    "scale": [
     27679.121820418215,
@@ -686,26 +686,26 @@
     ],
     [
      "2026-12-29",
-     27730.37717375373
+     27736.535512800114
     ]
    ]
   },
   {
    "title": "JPY ¥",
    "detail": "",
-   "value": "160,08 đ",
-   "change": "▼ -2,0%",
+   "value": "159,76 đ",
+   "change": "▼ -2,2%",
    "tone": "bad",
    "since": "so với 10/10",
-   "low": "160,08 đ",
+   "low": "159,76 đ",
    "high": "164,65 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "JPY ¥: 160,08 đ, ▼ -2,0% so với 10/10 (thấp nhất 160,08 đ, cao nhất 164,65 đ)",
+   "summary": "JPY ¥: 159,76 đ, ▼ -2,2% so với 10/10 (thấp nhất 159,76 đ, cao nhất 164,65 đ)",
    "step": false,
    "scale": [
-    158.25153080704266,
-    166.48424562916873
+    158.09305871521124,
+    166.3257735373373
    ],
    "points": [
     [
@@ -1030,22 +1030,22 @@
     ],
     [
      "2026-12-29",
-     160.08147999368975
+     159.7645358100269
     ]
    ]
   },
   {
    "title": "CNY ¥",
    "detail": "",
-   "value": "3.877 đ",
-   "change": "▲ +0,5%",
+   "value": "3.882 đ",
+   "change": "▲ +0,7%",
    "tone": "good",
    "since": "so với 10/10",
    "low": "3.818 đ",
    "high": "3.931 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "CNY ¥: 3.877 đ, ▲ +0,5% so với 10/10 (thấp nhất 3.818 đ, cao nhất 3.931 đ)",
+   "summary": "CNY ¥: 3.882 đ, ▲ +0,7% so với 10/10 (thấp nhất 3.818 đ, cao nhất 3.931 đ)",
    "step": false,
    "scale": [
     3775.893036464784,
@@ -1374,22 +1374,22 @@
     ],
     [
      "2026-12-29",
-     3876.995909928993
+     3881.507964980001
     ]
    ]
   },
   {
    "title": "AUD $",
    "detail": "",
-   "value": "16.874 đ",
-   "change": "▼ -6,5%",
+   "value": "16.899 đ",
+   "change": "▼ -6,4%",
    "tone": "bad",
    "since": "so với 10/10",
    "low": "16.644 đ",
    "high": "18.195 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "AUD $: 16.874 đ, ▼ -6,5% so với 10/10 (thấp nhất 16.644 đ, cao nhất 18.195 đ)",
+   "summary": "AUD $: 16.899 đ, ▼ -6,4% so với 10/10 (thấp nhất 16.644 đ, cao nhất 18.195 đ)",
    "step": false,
    "scale": [
     16643.615098701328,
@@ -1718,22 +1718,22 @@
     ],
     [
      "2026-12-29",
-     16874.24487808371
+     16899.291461906272
     ]
    ]
   },
   {
    "title": "INR ₹",
    "detail": "",
-   "value": "278,72 đ",
-   "change": "▲ +4,4%",
+   "value": "277,72 đ",
+   "change": "▲ +4,0%",
    "tone": "good",
    "since": "so với 10/10",
    "low": "266,97 đ",
    "high": "282,77 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "INR ₹: 278,72 đ, ▲ +4,4% so với 10/10 (thấp nhất 266,97 đ, cao nhất 282,77 đ)",
+   "summary": "INR ₹: 277,72 đ, ▲ +4,0% so với 10/10 (thấp nhất 266,97 đ, cao nhất 282,77 đ)",
    "step": false,
    "scale": [
     266.9678692792781,
@@ -2062,7 +2062,7 @@
     ],
     [
      "2026-12-29",
-     278.72168063288956
+     277.71632142500135
     ]
    ]
   }
