@@ -1,19 +1,19 @@
 {
- "caption": "1 đơn vị ngoại tệ đổi ra đồng. 2 dòng cuối là loại đổi nhiều nhất trong các loại còn lại. Các loại khác, trong 90 ngày: INR ₹ +4,0%, GBP £ -3,5%, KRW ₩ +1,5%, SGD $ -1,2%, THB ฿ -0,9%, CAD $ -0,8%, HKD $ +0,6%. Xanh là tăng, đỏ là giảm. Số nhỏ là mức thấp nhất và cao nhất.",
+ "caption": "1 đơn vị ngoại tệ đổi ra đồng. 2 dòng cuối là loại đổi nhiều nhất trong các loại còn lại. Các loại khác, trong 90 ngày: INR ₹ +3,9%, GBP £ -3,6%, KRW ₩ +1,4%, SGD $ -1,3%, THB ฿ -1,0%, CAD $ -0,9%, HKD $ +0,6%. Xanh là tăng, đỏ là giảm. Số nhỏ là mức thấp nhất và cao nhất.",
  "empty": "",
  "panels": [
   {
    "title": "USD $",
    "detail": "",
-   "value": "26.007 đ",
-   "change": "▲ +0,6%",
+   "value": "25.987 đ",
+   "change": "▲ +0,5%",
    "tone": "good",
    "since": "so với 10/10",
    "low": "25.528 đ",
    "high": "26.231 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "USD $: 26.007 đ, ▲ +0,6% so với 10/10 (thấp nhất 25.528 đ, cao nhất 26.231 đ)",
+   "summary": "USD $: 25.987 đ, ▲ +0,5% so với 10/10 (thấp nhất 25.528 đ, cao nhất 26.231 đ)",
    "step": false,
    "scale": [
     25223.354904624997,
@@ -358,25 +358,25 @@
     ],
     [
      "2027-01-02",
-     26007.244699
+     25986.895809
     ]
    ]
   },
   {
    "title": "EUR €",
    "detail": "",
-   "value": "27.495 đ",
-   "change": "▼ -5,1%",
+   "value": "27.446 đ",
+   "change": "▼ -5,3%",
    "tone": "bad",
    "since": "so với 10/10",
-   "low": "27.495 đ",
+   "low": "27.446 đ",
    "high": "29.082 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "EUR €: 27.495 đ, ▼ -5,1% so với 10/10 (thấp nhất 27.495 đ, cao nhất 29.082 đ)",
+   "summary": "EUR €: 27.446 đ, ▼ -5,3% so với 10/10 (thấp nhất 27.446 đ, cao nhất 29.082 đ)",
    "step": false,
    "scale": [
-    27495.1444403918,
+    27445.747047566343,
     29081.964702192316
    ],
    "points": [
@@ -718,22 +718,22 @@
     ],
     [
      "2027-01-02",
-     27495.144440391803
+     27445.747047566343
     ]
    ]
   },
   {
    "title": "JPY ¥",
    "detail": "",
-   "value": "159,81 đ",
-   "change": "▼ -2,2%",
+   "value": "159,61 đ",
+   "change": "▼ -2,3%",
    "tone": "bad",
    "since": "so với 10/10",
    "low": "159,54 đ",
    "high": "164,65 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "JPY ¥: 159,81 đ, ▼ -2,2% so với 10/10 (thấp nhất 159,54 đ, cao nhất 164,65 đ)",
+   "summary": "JPY ¥: 159,61 đ, ▼ -2,3% so với 10/10 (thấp nhất 159,54 đ, cao nhất 164,65 đ)",
    "step": false,
    "scale": [
     157.98162838026172,
@@ -1078,22 +1078,22 @@
     ],
     [
      "2027-01-02",
-     159.8100730363936
+     159.61421769451974
     ]
    ]
   },
   {
    "title": "CNY ¥",
    "detail": "",
-   "value": "3.895 đ",
-   "change": "▲ +1,0%",
+   "value": "3.891 đ",
+   "change": "▲ +0,9%",
    "tone": "good",
    "since": "so với 10/10",
    "low": "3.818 đ",
    "high": "3.931 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "CNY ¥: 3.895 đ, ▲ +1,0% so với 10/10 (thấp nhất 3.818 đ, cao nhất 3.931 đ)",
+   "summary": "CNY ¥: 3.891 đ, ▲ +0,9% so với 10/10 (thấp nhất 3.818 đ, cao nhất 3.931 đ)",
    "step": false,
    "scale": [
     3775.893036464784,
@@ -1438,22 +1438,22 @@
     ],
     [
      "2027-01-02",
-     3895.458935326134
+     3890.550896700197
     ]
    ]
   },
   {
    "title": "AUD $",
    "detail": "",
-   "value": "16.851 đ",
-   "change": "▼ -6,6%",
+   "value": "16.838 đ",
+   "change": "▼ -6,7%",
    "tone": "bad",
    "since": "so với 10/10",
    "low": "16.644 đ",
    "high": "18.195 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "AUD $: 16.851 đ, ▼ -6,6% so với 10/10 (thấp nhất 16.644 đ, cao nhất 18.195 đ)",
+   "summary": "AUD $: 16.838 đ, ▼ -6,7% so với 10/10 (thấp nhất 16.644 đ, cao nhất 18.195 đ)",
    "step": false,
    "scale": [
     16643.615098701328,
@@ -1798,25 +1798,25 @@
     ],
     [
      "2027-01-02",
-     16851.284584268265
+     16837.663211045376
     ]
    ]
   },
   {
    "title": "CHF Fr",
    "detail": "",
-   "value": "29.809 đ",
-   "change": "▼ -4,3%",
+   "value": "29.762 đ",
+   "change": "▼ -4,4%",
    "tone": "bad",
    "since": "so với 10/10",
-   "low": "29.809 đ",
+   "low": "29.762 đ",
    "high": "31.479 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "CHF Fr: 29.809 đ, ▼ -4,3% so với 10/10 (thấp nhất 29.809 đ, cao nhất 31.479 đ)",
+   "summary": "CHF Fr: 29.762 đ, ▼ -4,4% so với 10/10 (thấp nhất 29.762 đ, cao nhất 31.479 đ)",
    "step": false,
    "scale": [
-    29808.994420393763,
+    29762.235365057553,
     31478.740056163806
    ],
    "points": [
@@ -2158,7 +2158,7 @@
     ],
     [
      "2027-01-02",
-     29808.99442039376
+     29762.235365057553
     ]
    ]
   }
